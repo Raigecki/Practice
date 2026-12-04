@@ -96,9 +96,122 @@ export function validateBoard(
   };
 }
 
+function validAnswer(
+  board: Board,
+  shape: BoxShape,
+
+  i: number,
+  j: number,
+  value: number,
+) {
+  let isValid = true;
+  for (let k = 0; k < board.length; k++) {
+    if (board[k][j] === value) {
+      isValid = false;
+      return false;
+    }
+  }
+  for (let k = 0; k < board[i].length; k++) {
+    if (board[i][k] === value) {
+      isValid = false;
+      return false;
+    }
+  }
+  const boxRowStart = Math.trunc(i / shape.boxRows) * shape.boxRows;
+  const boxColStart = Math.trunc(j / shape.boxCols) * shape.boxCols;
+
+  for (let a = boxRowStart; a < boxRowStart + shape.boxRows; a++) {
+    for (let b = boxColStart; b < boxColStart + shape.boxCols; b++) {
+      if (board[a][b] === value) {
+        return false;
+      }
+    }
+  }
+
+  return isValid;
+}
+
+function traverse(
+  board: Board,
+  shape: BoxShape,
+  i: number,
+  j: number,
+): boolean {
+  if (i === board.length) {
+    return true;
+  }
+
+  const endOfRow = j === board[i].length - 1;
+  const nextI = endOfRow ? i + 1 : i;
+  const nextJ = endOfRow ? 0 : j + 1;
+
+  if (board[i][j] !== 0) {
+    return traverse(board, shape, nextI, nextJ);
+  }
+  for (let val = 1; val < board.length + 1; val++) {
+    if (!validAnswer(board, shape, i, j, val)) {
+      continue;
+    }
+
+    board[i][j] = val;
+    if (traverse(board, shape, nextI, nextJ)) {
+      return true;
+    }
+    board[i][j] = 0;
+  }
+
+  return false;
+}
+
+function traverseAll(
+  board: Board,
+  shape: BoxShape,
+  i: number,
+  j: number,
+  limit: number,
+): number {
+  if (limit <= 0) {
+    return 0;
+  }
+  if (i === board.length) {
+    return 1;
+  }
+  const endOfRow = j === board[i].length - 1;
+  const nextI = endOfRow ? i + 1 : i;
+  const nextJ = endOfRow ? 0 : j + 1;
+
+  if (board[i][j] !== 0) {
+    return traverseAll(board, shape, nextI, nextJ, limit);
+  }
+
+  let traverseCount = 0;
+  for (let val = 1; val < board.length + 1; val++) {
+    if (!validAnswer(board, shape, i, j, val)) {
+      continue;
+    }
+
+    board[i][j] = val;
+    const traverseResult = traverseAll(
+      board,
+      shape,
+      nextI,
+      nextJ,
+      limit - traverseCount,
+    );
+    traverseCount += traverseResult;
+    board[i][j] = 0;
+  }
+
+  return traverseCount;
+}
+
 /** Part 2. Returns a new solved board, or null if there is no solution. Never mutates `board`. */
 export function solve(board: Board, shape: BoxShape = STANDARD): Board | null {
-  throw new Error("Not implemented");
+  if (!validateBoard(board, shape).valid) {
+    return null;
+  }
+  const _board = board.map((row) => [...row]);
+  return traverse(_board, shape, 0, 0) ? _board : null;
 }
 
 /** Part 3. Counts solutions, stopping early once `limit` is reached. */
@@ -107,5 +220,25 @@ export function countSolutions(
   shape: BoxShape = STANDARD,
   limit = Infinity,
 ): number {
-  throw new Error("Not implemented");
+  if (!validateBoard(board, shape).valid) {
+    return 0;
+  }
+  const _board = board.map((row) => [...row]);
+  return traverseAll(_board, shape, 0, 0, limit);
 }
+
+/**
+ * 1. The row and column validation are O(1) because we use a map. Even if we didn't, it would
+ * O(boardRow + boardCol + shapeCol x shapeRow) and we loop through each cell so that's another
+ * O(boardRow x boardCol)
+ * If the board is symetrical of size n, the above solution would be O(N^2) else it would be O(N^3)
+ * 1.2 Each cell branches out O(n^E) n being possible answers and E would be the total number of empty cells.
+ *    Then each one checks for valid answers which is O(n^2) so total is O(n^n * n^2) which is n^n. In reality
+ *    it feels faster becauser and invalid branch gets rejected right away.
+ *
+ * 2. The recursion is at most O(n^2) if we find the correct solution
+ * 3. sort the board by number of legal answers in a given cell. This can be done in initial validation.
+ *    We can also use a bitmask with each bit representing the column so checking valid answer is O(1)
+ *    If the result of cell | mask === mask, then it's illegal.
+ * 4. Start with a randomly solved board. Continue to set a random cell to 0 until countSolutions > 1
+ */
