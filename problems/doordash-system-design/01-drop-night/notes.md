@@ -42,11 +42,67 @@ enum/boolean	1–4 bytes
 
 
 ## 4. Core entities / data model
--
+- Item
+    - id
+    - name
+    - price
+    - remaining_amount
+    - limit
+- Order
+    - id
+    - item_id 
+    - user_id
+    - quantity
+    - payment_method_id //stripe token
+    - timestamp
+    - status //in_queue | pending | fulfilled | failed | cancelled
+    - client_idempotency_key
+    - transaction_idempotency_key
+- Transaction
+    - id
+    - idempotency_key
+    - attempts
+    - stripe_transaction_id
+    - order_id
+    - total_cost
+    - status //success | failed
+    - error
 
 ## 5. API
--
-- we can have a sold_out=true to break early
+- HTTP
+    - POST orders/submit
+        - Payload:    
+            - item_id
+            - user_id //BE should know this based on auth token
+            - quantity
+            - payment_method_id 
+            - client_idempotency_key
+        - Response: 
+            - 201
+                - order_id
+                - status: "pending"
+                - timestamp
+            - 409 sold out
+            - 422 over limit
+            - 200 debounce same idempotency_key
+
+    - GET orders/order_id
+        - order_id
+        - timestamp
+        - status
+        - item_id
+        - quantity
+    
+- RPC
+    - queue_job(timestamp, order_id, job_type)
+    - create_transaction(
+        order_id, 
+        transaction_idempotency_key,
+        quantity,
+        price_per_item,
+        payment_method_id
+        )
+    - 
 
 ## 6. High-level design
 <!-- Boxes + arrows in ASCII, or a numbered request flow -->
