@@ -117,6 +117,11 @@ class TrackingService:
                 curr = i
                 i+=1
                 tracking_result[curr] = await self.call_service_2(order_ids[curr])
+                try:
+                    result = await self.get_tracking(order_ids[curr])
+                    tracking_result[curr] = TrackingResult(order_ids[curr], ok=True, view=result)
+                except OrderNotFoundError:
+                    tracking_result[curr] = TrackingResult(order_ids[curr], ok=False, error="not_found")
 
         for _ in range(self.max_concurrency):
             workers.append(worker())
